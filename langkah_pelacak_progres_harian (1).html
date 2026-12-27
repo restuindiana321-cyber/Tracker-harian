@@ -1,0 +1,1679 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Langkah — Pelacak Harian</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            canvas: {
+              light: '#F9F9F8',
+              dark: '#121314',
+            },
+            surface: {
+              light: '#FFFFFF',
+              dark: '#1A1C1E',
+            },
+            line: {
+              light: '#E8E8E4',
+              dark: '#2A2D30',
+            },
+            ink: {
+              light: '#1F2022',
+              dark: '#ECEEED',
+            },
+            muted: {
+              light: '#6B706E',
+              dark: '#8C928F',
+            },
+            sage: {
+              DEFAULT: '#2F6F5E',
+              hover: '#265A4C',
+              soft: '#EBF3F0',
+              darksoft: '#1D2F2A',
+              light: '#4FA38B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Grafik dirender menggunakan HTML5 Canvas 2D native (bebas error CDN) -->
+
+  <style>
+    /* Transisi halus saat berganti tema */
+    html, body, .surface-card, input, textarea, button {
+      transition: background-color 0.22s ease, border-color 0.22s ease, color 0.18s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Scrollbar tipis dan bersih */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(107, 112, 110, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(107, 112, 110, 0.45);
+    }
+
+    /* Animasi centang halus */
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0.6; }
+      60% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .check-pop {
+      animation: popIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Animasi modal */
+    @keyframes modalFade {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-animate {
+      animation: modalFade 0.2s ease-out;
+    }
+
+    /* Bayangan halus untuk kolom nama habit yang sticky saat scroll horizontal */
+    .habit-sticky-col {
+      box-shadow: 4px 0 10px -6px rgba(0, 0, 0, 0.08);
+    }
+    .dark .habit-sticky-col {
+      box-shadow: 4px 0 10px -6px rgba(0, 0, 0, 0.45);
+    }
+  </style>
+</head>
+<body class="bg-canvas-light dark:bg-canvas-dark text-ink-light dark:text-ink-dark min-h-screen flex flex-col">
+
+  <!-- Container Utama (diperlebar agar kalender habit 31 hari muat lega di desktop) -->
+  <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 flex flex-col">
+    <!-- ==========================================
+         1. HEADER & NAVIGASI TANGGAL MINIMALIS
+         ========================================== -->
+    <header class="mb-6 sm:mb-8">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-line-light dark:border-line-dark">
+        
+        <!-- Logo & Nama Aplikasi -->
+        <div class="flex items-center justify-between sm:justify-start gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-sage flex items-center justify-center text-white shadow-sm shrink-0">
+              <!-- Ikon minimalis daun/langkah -->
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-semibold tracking-tight leading-tight">Langkah</h1>
+              <p class="text-xs text-muted-light dark:text-muted-dark leading-tight mt-0.5">Pelacak Harian Minimalis</p>
+            </div>
+          </div>
+
+          <!-- Toggle Tema (tampil di kanan atas pada mobile) -->
+          <button
+            id="themeToggleMobile"
+            type="button"
+            aria-label="Ganti tema terang atau gelap"
+            class="sm:hidden p-2.5 rounded-xl border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark text-ink-light dark:text-ink-dark hover:border-sage/50 dark:hover:border-sage-light/50 focus:outline-none focus:ring-2 focus:ring-sage/30"
+          >
+            <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Navigasi Tanggal & Toggle Tema Desktop -->
+        <div class="flex items-center justify-between sm:justify-end gap-2.5">
+          <nav aria-label="Navigasi tanggal" class="flex items-center gap-1.5 bg-surface-light dark:bg-surface-dark border border-line-light dark:border-line-dark rounded-xl p-1 w-full sm:w-auto justify-between">
+            <button
+              id="prevDateBtn"
+              type="button"
+              title="Hari sebelumnya"
+              aria-label="Hari sebelumnya"
+              class="p-2 rounded-lg text-muted-light dark:text-muted-dark hover:text-ink-light dark:hover:text-ink-dark hover:bg-canvas-light dark:hover:bg-canvas-dark focus:outline-none focus:ring-2 focus:ring-sage/30"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+
+            <div class="flex items-center gap-2 px-2">
+              <span id="activeDateLabel" class="text-xs sm:text-sm font-medium whitespace-nowrap"></span>
+              <button
+                id="todayBtn"
+                type="button"
+                class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-sage-soft dark:bg-sage-darksoft text-sage dark:text-sage-light hover:opacity-85 transition-opacity whitespace-nowrap hidden"
+              >
+                Hari Ini
+              </button>
+            </div>
+
+            <button
+              id="nextDateBtn"
+              type="button"
+              title="Hari berikutnya"
+              aria-label="Hari berikutnya"
+              class="p-2 rounded-lg text-muted-light dark:text-muted-dark hover:text-ink-light dark:hover:text-ink-dark hover:bg-canvas-light dark:hover:bg-canvas-dark focus:outline-none focus:ring-2 focus:ring-sage/30"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </nav>
+
+          <!-- Toggle Tema Desktop -->
+          <button
+            id="themeToggleDesktop"
+            type="button"
+            title="Ganti tema"
+            aria-label="Ganti tema terang atau gelap"
+            class="hidden sm:flex p-2.5 rounded-xl border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark text-ink-light dark:text-ink-dark hover:border-sage/50 dark:hover:border-sage-light/50 focus:outline-none focus:ring-2 focus:ring-sage/30"
+          >
+            <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Indikator Progres Ringkas Hari Ini -->
+      <div class="mt-4 flex flex-col gap-2">
+        <div class="flex items-center justify-between text-xs sm:text-sm">
+          <span class="text-muted-light dark:text-muted-dark font-medium" id="headerProgressCaption">Progres habit hari ini</span>
+          <span class="font-semibold text-sage dark:text-sage-light tabular-nums" id="headerProgressPercent">0%</span>
+        </div>
+        <div class="w-full h-1.5 bg-line-light dark:bg-line-dark rounded-full overflow-hidden">
+          <div id="headerProgressBar" class="h-full bg-sage dark:bg-sage-light rounded-full transition-all duration-300 ease-out" style="width: 0%;"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==========================================
+         KONTEN UTAMA (CSS GRID RESPONSIF)
+         ========================================== -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 flex-1">
+
+      <!-- 1a. GRAFIK TREN HABIT (BULANAN / 7 HARI) (8 kolom di desktop) -->
+      <section class="surface-card lg:col-span-8 bg-surface-light dark:bg-surface-dark border border-line-light dark:border-line-dark rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 id="trendChartTitle" class="text-sm sm:text-base font-semibold tracking-tight">Tren Habit Bulanan</h2>
+            <p id="trendChartSubtitle" class="text-xs text-muted-light dark:text-muted-dark mt-0.5">Persentase penyelesaian kebiasaan harian</p>
+          </div>
+          <!-- Switcher Mode Grafik: Bulanan / 7 Hari -->
+          <div class="flex items-center bg-canvas-light dark:bg-canvas-dark p-0.5 rounded-lg border border-line-light dark:border-line-dark text-[11px] font-medium" role="tablist" aria-label="Rentang grafik tren">
+            <button type="button" data-chart-mode="monthly" class="chart-mode-btn px-2.5 py-1 rounded-md bg-surface-light dark:bg-surface-dark text-ink-light dark:text-ink-dark shadow-sm">Bulanan</button>
+            <button type="button" data-chart-mode="weekly" class="chart-mode-btn px-2.5 py-1 rounded-md text-muted-light dark:text-muted-dark hover:text-ink-light dark:hover:text-ink-dark">7 Hari</button>
+          </div>
+        </div>
+        <div id="weeklyChartWrap" class="relative w-full h-48 sm:h-52">
+          <canvas id="weeklyChart" class="w-full h-full block"></canvas>
+          <div id="weeklyTooltip" class="pointer-events-none hidden absolute z-10 rounded-lg px-2.5 py-2 text-[11px] leading-snug shadow-lg bg-ink-light text-white dark:bg-[#232629] dark:text-ink-dark border border-transparent dark:border-line-dark whitespace-nowrap"></div>
+        </div>
+      </section>
+
+      <!-- 1b. DONUT / RING CHART PROGRES HABIT HARI INI (4 kolom di desktop) -->
+      <section class="surface-card lg:col-span-4 bg-surface-light dark:bg-surface-dark border border-line-light dark:border-line-dark rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <h2 class="text-sm sm:text-base font-semibold tracking-tight">Ringkasan Hari Ini</h2>
+          <p class="text-xs text-muted-light dark:text-muted-dark mt-0.5" id="donutDateSubtitle">Persentase habit selesai</p>
+        </div>
+        <div id="donutChartWrap" class="relative w-36 h-36 mx-auto my-4 flex items-center justify-center">
+          <canvas id="todayDonutChart" class="w-full h-full block"></canvas>
+          <div id="donutTooltip" class="pointer-events-none hidden absolute z-10 -top-9 left-1/2 -translate-x-1/2 rounded-lg px-2.5 py-1 text-[11px] shadow-lg bg-ink-light text-white dark:bg-[#232629] dark:text-ink-dark border border-transparent dark:border-line-dark whitespace-nowrap"></div>
+          <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span id="donutPercentText" class="text-2xl font-bold tracking-tight tabular-nums">0%</span>
+            <span class="text-[11px] text-muted-light dark:text-muted-dark">Selesai</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-line-light dark:border-line-dark text-center">
+          <div class="bg-canvas-light dark:bg-canvas-dark rounded-xl py-2 px-2">
+            <p class="text-[11px] text-muted-light dark:text-muted-dark">Habit Hari Ini</p>
+            <p id="summaryHabitRatio" class="text-xs sm:text-sm font-semibold mt-0.5 tabular-nums">0 / 0</p>
+          </div>
+          <div class="bg-canvas-light dark:bg-canvas-dark rounded-xl py-2 px-2" title="Persentase pencapaian seluruh kebiasaan pada bulan aktif">
+            <p class="text-[11px] text-muted-light dark:text-muted-dark">Rata-rata Bulan</p>
+            <p id="summaryMonthPct" class="text-xs sm:text-sm font-semibold mt-0.5 tabular-nums">0%</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. HABIT TRACKER BULANAN (12 kolom penuh di desktop) -->
+      <section class="surface-card lg:col-span-12 bg-surface-light dark:bg-surface-dark border border-line-light dark:border-line-dark rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-5">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold tracking-tight">Habit Tracker Bulanan</h2>
+              <p class="text-xs text-muted-light dark:text-muted-dark mt-0.5">Klik nama habit untuk mengubah, atau klik tanggal untuk pindah hari</p>
+            </div>
+
+            <!-- Navigasi Bulan -->
+            <div class="inline-flex items-center gap-1 bg-canvas-light dark:bg-canvas-dark border border-line-light dark:border-line-dark rounded-xl p-1 self-start sm:self-auto">
+              <button
+                id="prevMonthBtn"
+                type="button"
+                title="Bulan sebelumnya"
+                aria-label="Bulan sebelumnya"
+                class="p-1.5 rounded-lg text-muted-light dark:text-muted-dark hover:text-ink-light dark:hover:text-ink-dark hover:bg-surface-light dark:hover:bg-surface-dark focus:outline-none focus:ring-2 focus:ring-sage/30"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <span id="activeMonthLabel" class="text-xs font-semibold px-2 min-w-[116px] text-center whitespace-nowrap"></span>
+              <button
+                id="nextMonthBtn"
+                type="button"
+                title="Bulan berikutnya"
+                aria-label="Bulan berikutnya"
+                class="p-1.5 rounded-lg text-muted-light dark:text-muted-dark hover:text-ink-light dark:hover:text-ink-dark hover:bg-surface-light dark:hover:bg-surface-dark focus:outline-none focus:ring-2 focus:ring-sage/30"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+              <button
+                id="thisMonthBtn"
+                type="button"
+                class="hidden ml-0.5 text-[11px] font-medium px-2 py-1 rounded-lg bg-sage-soft dark:bg-sage-darksoft text-sage dark:text-sage-light hover:opacity-85 whitespace-nowrap"
+              >
+                Bulan Ini
+              </button>
+            </div>
+          </div>
+
+          <!-- Form Tambah Habit Baru -->
+          <form id="addHabitForm" class="flex items-center gap-2 w-full sm:w-auto">
+            <input
+              id="habitInput"
+              type="text"
+              maxlength="48"
+              placeholder="Tambah habit baru..."
+              class="flex-1 sm:w-56 text-sm bg-canvas-light dark:bg-canvas-dark border border-line-light dark:border-line-dark rounded-xl px-3.5 py-2 placeholder:text-muted-light/70 dark:placeholder:text-muted-dark/70 focus:outline-none focus:border-sage dark:focus:border-sage-light focus:ring-2 focus:ring-sage/15"
+            />
+            <button
+              type="submit"
+              aria-label="Tambah habit"
+              class="shrink-0 h-9 px-3.5 rounded-xl bg-sage hover:bg-sage-hover text-white text-xs font-medium flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-sage/40 active:scale-95"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Tambah
+            </button>
+          </form>
+        </div>
+
+        <!-- Tabel Grid Bulanan (1 s.d. akhir bulan) Responsif dengan Kolom Nama Sticky -->
+        <div id="habitTableWrap" class="overflow-x-auto pb-1 -mx-2 px-2">
+          <table class="w-full border-collapse">
+            <thead>
+              <tr id="habitTableHeader" class="border-b border-line-light dark:border-line-dark">
+                <!-- Diisi dinamis oleh JS -->
+              </tr>
+            </thead>
+            <tbody id="habitTableBody" class="divide-y divide-line-light/70 dark:divide-line-dark/70">
+              <!-- Diisi dinamis oleh JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Petunjuk scroll tipis khusus layar kecil -->
+        <p class="mt-2.5 text-[11px] text-muted-light dark:text-muted-dark lg:hidden">
+          Geser tabel ke samping untuk melihat seluruh tanggal dalam bulan ini.
+        </p>
+
+        <!-- Empty State Habit -->
+        <div id="habitEmptyState" class="hidden py-10 text-center text-xs text-muted-light dark:text-muted-dark">
+          Belum ada kebiasaan yang dilacak. Tambahkan habit pertamamu di atas.
+        </div>
+      </section>
+
+      <!-- 3. CATATAN SINGKAT / REFLEKSI HARIAN (12 kolom penuh di desktop) -->
+      <section class="surface-card lg:col-span-12 bg-surface-light dark:bg-surface-dark border border-line-light dark:border-line-dark rounded-2xl p-5 sm:p-6 flex flex-col">
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold tracking-tight">Catatan Singkat</h2>
+            <p class="text-xs text-muted-light dark:text-muted-dark mt-0.5">Refleksi, evaluasi, atau pengingat hari ini</p>
+          </div>
+          <span id="noteSaveStatus" class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-sage-soft dark:bg-sage-darksoft text-sage dark:text-sage-light opacity-0 transition-opacity duration-200">
+            Tersimpan
+          </span>
+        </div>
+
+        <textarea
+          id="dailyNoteInput"
+          maxlength="1000"
+          placeholder="Apa hal baik yang terjadi hari ini? Apa yang ingin diperbaiki besok?"
+          class="flex-1 w-full min-h-[140px] resize-none text-sm leading-relaxed bg-canvas-light dark:bg-canvas-dark border border-line-light dark:border-line-dark rounded-xl p-4 placeholder:text-muted-light/70 dark:placeholder:text-muted-dark/70 focus:outline-none focus:border-sage dark:focus:border-sage-light focus:ring-2 focus:ring-sage/15"
+        ></textarea>
+
+        <div class="flex items-center justify-between mt-3 text-[11px] text-muted-light dark:text-muted-dark">
+          <span id="noteDateHint">Catatan tersimpan otomatis per tanggal</span>
+          <span id="noteCharCount" class="tabular-nums">0 / 1000</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==========================================
+         FOOTER & TOMBOL RESET DATA
+         ========================================== -->
+    <footer class="mt-8 pt-5 border-t border-line-light dark:border-line-dark flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-light dark:text-muted-dark">
+      <p>Langkah &middot; Semua data tersimpan lokal di browser kamu.</p>
+      <button
+        id="openResetModalBtn"
+        type="button"
+        class="hover:text-ink-light dark:hover:text-ink-dark underline underline-offset-4 decoration-line-light dark:decoration-line-dark hover:decoration-current transition-colors"
+      >
+        Reset / Bersihkan Data
+      </button>
+    </footer>
+  </div>
+
+  <!-- ==========================================
+       MODAL KONFIRMASI RESET DATA (Kustom)
+       ========================================== -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="modal-animate w-full max-w-sm bg-surface-light dark:bg-surface-dark border border-line-light dark:border-line-dark rounded-2xl p-6 shadow-xl">
+      <h3 id="resetModalTitle" class="text-base font-semibold tracking-tight">Bersihkan semua data?</h3>
+      <p class="text-xs sm:text-sm text-muted-light dark:text-muted-dark mt-2 leading-relaxed">
+        Tindakan ini akan menghapus seluruh daftar habit, riwayat progres bulanan, dan catatan harian dari browser ini. Kamu bisa memilih untuk mengosongkan data atau mengembalikan contoh awal.
+      </p>
+      <div class="mt-5 flex flex-col gap-2">
+        <button
+          id="confirmClearEmptyBtn"
+          type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-red-500/40"
+        >
+          Ya, Hapus Semua (Mulai dari Nol)
+        </button>
+        <button
+          id="confirmResetSeedBtn"
+          type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-canvas-light dark:bg-canvas-dark border border-line-light dark:border-line-dark hover:border-sage/50 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sage/30"
+        >
+          Kembalikan ke Contoh Awal
+        </button>
+        <button
+          id="cancelResetBtn"
+          type="button"
+          class="w-full py-2 px-4 rounded-xl text-xs sm:text-sm text-muted-light dark:text-muted-dark hover:text-ink-light dark:hover:text-ink-dark"
+        >
+          Batal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL UBAH NAMA HABIT (Kustom)
+       ========================================== -->
+  <div id="editHabitModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="editHabitModalTitle">
+    <div class="modal-animate w-full max-w-sm bg-surface-light dark:bg-surface-dark border border-line-light dark:border-line-dark rounded-2xl p-6 shadow-xl">
+      <h3 id="editHabitModalTitle" class="text-base font-semibold tracking-tight">Ubah Nama Habit</h3>
+      <form id="editHabitForm" class="mt-4">
+        <input
+          id="editHabitInput"
+          type="text"
+          maxlength="48"
+          class="w-full text-sm bg-canvas-light dark:bg-canvas-dark border border-line-light dark:border-line-dark rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sage dark:focus:border-sage-light focus:ring-2 focus:ring-sage/15"
+        />
+        <div class="mt-4 flex items-center justify-end gap-2">
+          <button
+            id="cancelEditHabitBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm text-muted-light dark:text-muted-dark hover:text-ink-light dark:hover:text-ink-dark"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-xl bg-sage hover:bg-sage-hover text-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sage/40"
+          >
+            Simpan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       LOGIKA APLIKASI (VANILLA JS + LOCALSTORAGE)
+       ========================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // Versi key storage diperbarui agar daftar kebiasaan baru langsung dimuat
+      const STORAGE_KEY = 'langkah_pelacak_harian_v2';
+      const LEGACY_STORAGE_KEY = 'langkah_pelacak_harian_v1';
+      const THEME_KEY = 'langkah_tema_v1';
+
+      // ---------- Utilitas Tanggal (Format YYYY-MM-DD Lokal) ----------
+      function toDateKey(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseDateKey(key) {
+        const [y, m, d] = key.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function addDays(dateKey, delta) {
+        const dt = parseDateKey(dateKey);
+        dt.setDate(dt.getDate() + delta);
+        return toDateKey(dt);
+      }
+
+      function getTodayKey() {
+        return toDateKey(new Date());
+      }
+
+      const ID_DAYS_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const ID_DAYS_TINY = ['Mi', 'Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb'];
+      const ID_DAYS_LONG = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      const ID_MONTHS_LONG = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      ];
+
+      function formatLongDateID(dateKey) {
+        const dt = parseDateKey(dateKey);
+        return `${ID_DAYS_LONG[dt.getDay()]}, ${dt.getDate()} ${ID_MONTHS_LONG[dt.getMonth()]} ${dt.getFullYear()}`;
+      }
+
+      function formatMonthYearID(dateKey) {
+        const dt = parseDateKey(dateKey);
+        return `${ID_MONTHS_LONG[dt.getMonth()]} ${dt.getFullYear()}`;
+      }
+
+      function formatShortChartLabel(dateKey) {
+        const dt = parseDateKey(dateKey);
+        return `${ID_DAYS_SHORT[dt.getDay()]} ${dt.getDate()}`;
+      }
+
+      function getDaysInMonth(year, monthIndex) {
+        return new Date(year, monthIndex + 1, 0).getDate();
+      }
+
+      function getMonthDays(dateKey) {
+        const dt = parseDateKey(dateKey);
+        const y = dt.getFullYear();
+        const m = dt.getMonth();
+        const totalDays = getDaysInMonth(y, m);
+        const days = [];
+        for (let day = 1; day <= totalDays; day++) {
+          days.push(toDateKey(new Date(y, m, day)));
+        }
+        return days;
+      }
+
+      function shiftMonth(dateKey, delta) {
+        const dt = parseDateKey(dateKey);
+        const day = dt.getDate();
+        const target = new Date(dt.getFullYear(), dt.getMonth() + delta, 1);
+        const maxDay = getDaysInMonth(target.getFullYear(), target.getMonth());
+        target.setDate(Math.min(day, maxDay));
+        return toDateKey(target);
+      }
+
+      function isSameMonth(dateKeyA, dateKeyB) {
+        return dateKeyA.slice(0, 7) === dateKeyB.slice(0, 7);
+      }
+
+      function generateId() {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      }
+
+      // ---------- Pembuatan Contoh Data Awal ----------
+      function createSeedData() {
+        const today = getTodayKey();
+        const todayDt = parseDateKey(today);
+        const monthDays = getMonthDays(today);
+
+        const h1 = 'habit_olahraga';
+        const h2 = 'habit_meditasi';
+        const h3 = 'habit_autocad';
+        const h4 = 'habit_skincare_pagi';
+        const h5 = 'habit_skincare_malam';
+        const h6 = 'habit_obat';
+
+        // Daftar 6 kebiasaan utama sesuai kebutuhan pengguna
+        const habits = [
+          { id: h1, name: 'Olahraga' },
+          { id: h2, name: 'Meditasi' },
+          { id: h3, name: 'Belajar AutoCAD' },
+          { id: h4, name: 'Skincare pagi' },
+          { id: h5, name: 'Skincare malam' },
+          { id: h6, name: 'Minum obat sebelum tidur' }
+        ];
+
+        // Contoh konsistensi realistis sepanjang bulan aktif s.d. hari ini
+        const consistencyRates = [0.64, 0.78, 0.76, 0.90, 0.85, 0.94];
+        const habitLogs = {};
+
+        const populateDay = (dateKey, dayIdx) => {
+          const entry = {};
+          habits.forEach((h, hIdx) => {
+            const pseudo = ((dayIdx * 37 + hIdx * 17 + 13) % 100) / 100;
+            entry[h.id] = pseudo < consistencyRates[hIdx];
+          });
+          habitLogs[dateKey] = entry;
+        };
+
+        // Isi trailing 6 hari sebelumnya (jika awal bulan, ikut mengisi akhir bulan lalu)
+        for (let offset = 6; offset >= 1; offset--) {
+          const key = addDays(today, -offset);
+          populateDay(key, parseDateKey(key).getDate());
+        }
+
+        // Isi seluruh hari pada bulan berjalan hingga kemarin
+        monthDays.forEach((dayKey) => {
+          if (dayKey < today && !habitLogs[dayKey]) {
+            populateDay(dayKey, parseDateKey(dayKey).getDate());
+          }
+        });
+
+        // Sebagian kebiasaan hari ini sudah dicentang agar progres langsung terasa hidup
+        habitLogs[today] = {
+          [h1]: false,
+          [h2]: true,
+          [h3]: false,
+          [h4]: true,
+          [h5]: false,
+          [h6]: false
+        };
+
+        const notesByDate = {
+          [today]: 'Hari ini berjalan cukup tenang. Fokus pagi sangat membantu menjaga rutinitas dengan baik. Besok ingin mencoba tidur 30 menit lebih cepat agar energi lebih stabil.'
+        };
+
+        // Sertakan beberapa log contoh bulan sebelumnya agar navigasi bulan langsung bermakna
+        const prevMonthKey = shiftMonth(today, -1);
+        const prevMonthDays = getMonthDays(prevMonthKey);
+        const prevCap = Math.min(prevMonthDays.length, todayDt.getDate() + 4);
+        for (let i = 0; i < prevCap; i++) {
+          if (!habitLogs[prevMonthDays[i]]) {
+            populateDay(prevMonthDays[i], i + 1);
+          }
+        }
+
+        return { habits, habitLogs, notesByDate };
+      }
+
+      function createEmptyData() {
+        return {
+          habits: [],
+          habitLogs: {},
+          notesByDate: {}
+        };
+      }
+
+      // ---------- State Aplikasi ----------
+      const state = {
+        data: loadData(),
+        activeDate: getTodayKey(),
+        chartMode: 'monthly',
+        editingHabitId: null
+      };
+
+      // State animasi & interaksi grafik Canvas native
+      let chartState = {
+        barLabels: [],
+        barFullLabels: [],
+        barDateKeys: [],
+        barFractions: [],
+        barValues: [],
+        barTargetValues: [],
+        hoverIndex: -1,
+        barRafId: null,
+        donutPct: 0,
+        donutTargetPct: 0,
+        donutRafId: null,
+        resizeTimer: null
+      };
+      let noteSaveTimeout = null;
+
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            const seed = createSeedData();
+            // Migrasi opsional: pertahankan catatan dari versi lama jika ada
+            const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+            if (legacyRaw) {
+              try {
+                const legacy = JSON.parse(legacyRaw);
+                if (legacy && typeof legacy === 'object' && legacy.notesByDate && typeof legacy.notesByDate === 'object') {
+                  seed.notesByDate = legacy.notesByDate;
+                }
+              } catch (_) {}
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+            return seed;
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') {
+            return createSeedData();
+          }
+          return {
+            habits: Array.isArray(parsed.habits) ? parsed.habits : [],
+            habitLogs: parsed.habitLogs && typeof parsed.habitLogs === 'object' ? parsed.habitLogs : {},
+            notesByDate: parsed.notesByDate && typeof parsed.notesByDate === 'object' ? parsed.notesByDate : {}
+          };
+        } catch (err) {
+          console.error('Gagal membaca localStorage:', err);
+          return createSeedData();
+        }
+      }
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+        } catch (err) {
+          console.error('Gagal menyimpan ke localStorage:', err);
+        }
+      }
+
+      // ---------- Manajemen Tema (Light / Dark) ----------
+      function applyTheme(isDark, redrawCharts = true) {
+        const html = document.documentElement;
+        if (isDark) {
+          html.classList.add('dark');
+          html.classList.remove('light');
+        } else {
+          html.classList.remove('dark');
+          html.classList.add('light');
+        }
+        try {
+          localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        } catch (_) {}
+        if (redrawCharts) {
+          updateCharts(false);
+        }
+      }
+
+      function initTheme() {
+        let saved = null;
+        try {
+          saved = localStorage.getItem(THEME_KEY);
+        } catch (_) {}
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = saved ? saved === 'dark' : prefersDark;
+        // Lewati render grafik saat init; akan dirender oleh refreshAll()
+        applyTheme(isDark, false);
+      }
+
+      function toggleTheme() {
+        const isCurrentlyDark = document.documentElement.classList.contains('dark');
+        applyTheme(!isCurrentlyDark);
+      }
+
+      // ---------- Kalkulasi Statistik & Streak ----------
+      function getHabitStats(dateKey) {
+        const total = state.data.habits.length;
+        const dayLog = state.data.habitLogs[dateKey] || {};
+        let done = 0;
+        state.data.habits.forEach((h) => {
+          if (dayLog[h.id]) done += 1;
+        });
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+        return { total, done, pct };
+      }
+
+      // Hitung persentase pencapaian seluruh kebiasaan selama bulan dari dateKey
+      // Untuk bulan berjalan, dihitung hingga hari ini agar hari mendatang tidak menurunkan rata-rata
+      function getMonthHabitStats(dateKey) {
+        const totalHabits = state.data.habits.length;
+        const days = getMonthDays(dateKey);
+        if (totalHabits === 0) {
+          return { pct: 0, done: 0, possible: 0, elapsedDays: 0 };
+        }
+        const todayKey = getTodayKey();
+        const elapsedDays = days.filter((d) => d <= todayKey).length;
+        let doneAll = 0;
+        let doneElapsed = 0;
+
+        days.forEach((dayKey) => {
+          const stats = getHabitStats(dayKey);
+          doneAll += stats.done;
+          if (dayKey <= todayKey) {
+            doneElapsed += stats.done;
+          }
+        });
+
+        const useElapsed = elapsedDays > 0;
+        const possible = useElapsed ? totalHabits * elapsedDays : totalHabits * days.length;
+        const done = useElapsed ? doneElapsed : doneAll;
+        const pct = possible > 0 ? Math.round((done / possible) * 100) : 0;
+        return { pct, done, possible, elapsedDays };
+      }
+
+      // Hitung streak (hari beruntun berakhir pada activeDate atau kemarin jika hari ini belum dicentang)
+      function getHabitStreak(habitId, referenceDateKey) {
+        let streak = 0;
+        let cursor = referenceDateKey;
+        const todayDone = Boolean(state.data.habitLogs[cursor] && state.data.habitLogs[cursor][habitId]);
+
+        if (!todayDone) {
+          cursor = addDays(cursor, -1);
+        }
+
+        while (true) {
+          const done = Boolean(state.data.habitLogs[cursor] && state.data.habitLogs[cursor][habitId]);
+          if (done) {
+            streak += 1;
+            cursor = addDays(cursor, -1);
+          } else {
+            break;
+          }
+          if (streak > 3650) break; // pengaman loop
+        }
+        return streak;
+      }
+
+      // Mendapatkan array 7 tanggal berakhir pada activeDate
+      function getLast7Days(endDateKey) {
+        const arr = [];
+        for (let i = 6; i >= 0; i--) {
+          arr.push(addDays(endDateKey, -i));
+        }
+        return arr;
+      }
+
+      // ---------- Render Header ----------
+      function renderHeader() {
+        const todayKey = getTodayKey();
+        const isToday = state.activeDate === todayKey;
+        document.getElementById('activeDateLabel').textContent = formatLongDateID(state.activeDate);
+        const todayBtn = document.getElementById('todayBtn');
+        if (isToday) {
+          todayBtn.classList.add('hidden');
+        } else {
+          todayBtn.classList.remove('hidden');
+        }
+
+        const stats = getHabitStats(state.activeDate);
+        document.getElementById('headerProgressCaption').textContent = isToday
+          ? 'Progres habit hari ini'
+          : `Progres habit (${formatShortChartLabel(state.activeDate)})`;
+        document.getElementById('headerProgressPercent').textContent = `${stats.pct}%`;
+        document.getElementById('headerProgressBar').style.width = `${stats.pct}%`;
+
+        document.getElementById('donutDateSubtitle').textContent = isToday
+          ? 'Persentase habit selesai'
+          : `Habit selesai pada ${formatShortChartLabel(state.activeDate)}`;
+      }
+
+      // Geser scroll horizontal tabel agar tanggal aktif terlihat di layar kecil
+      function scrollActiveDayIntoView(instant = false) {
+        const wrap = document.getElementById('habitTableWrap');
+        if (!wrap) return;
+        const activeHeader = wrap.querySelector(`th[data-day-key="${state.activeDate}"]`);
+        if (!activeHeader) return;
+        const stickyWidth = 175;
+        const targetLeft = activeHeader.offsetLeft - stickyWidth - (wrap.clientWidth - stickyWidth) / 2 + activeHeader.offsetWidth / 2;
+        wrap.scrollTo({
+          left: Math.max(0, targetLeft),
+          behavior: instant ? 'auto' : 'smooth'
+        });
+      }
+
+      // ---------- Render Habit Tracker Bulanan (Tanggal 1 s.d. Akhir Bulan) ----------
+      function renderHabits() {
+        const headerRow = document.getElementById('habitTableHeader');
+        const tbody = document.getElementById('habitTableBody');
+        const emptyEl = document.getElementById('habitEmptyState');
+        const tableEl = headerRow ? headerRow.closest('table') : null;
+        const monthLabelEl = document.getElementById('activeMonthLabel');
+        const thisMonthBtn = document.getElementById('thisMonthBtn');
+
+        const todayKey = getTodayKey();
+        monthLabelEl.textContent = formatMonthYearID(state.activeDate);
+        if (isSameMonth(state.activeDate, todayKey)) {
+          thisMonthBtn.classList.add('hidden');
+        } else {
+          thisMonthBtn.classList.remove('hidden');
+        }
+
+        headerRow.innerHTML = '';
+        tbody.innerHTML = '';
+
+        if (state.data.habits.length === 0) {
+          if (tableEl) tableEl.classList.add('hidden');
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+
+        if (tableEl) tableEl.classList.remove('hidden');
+        emptyEl.classList.add('hidden');
+
+        const days = getMonthDays(state.activeDate);
+        const totalDaysInMonth = days.length;
+
+        // Header kolom nama kebiasaan (sticky kiri)
+        const thName = document.createElement('th');
+        thName.className = 'sticky left-0 z-20 bg-surface-light dark:bg-surface-dark habit-sticky-col text-left text-xs font-medium text-muted-light dark:text-muted-dark pb-3 pr-3 min-w-[150px] max-w-[180px] border-r border-line-light/70 dark:border-line-dark/70';
+        thName.textContent = 'Kebiasaan';
+        headerRow.appendChild(thName);
+
+        // Header kolom seluruh tanggal dalam bulan aktif
+        days.forEach((dayKey) => {
+          const dt = parseDateKey(dayKey);
+          const dow = dt.getDay();
+          const isWeekend = dow === 0 || dow === 6;
+          const isActive = dayKey === state.activeDate;
+          const isToday = dayKey === todayKey;
+
+          const th = document.createElement('th');
+          th.dataset.dayKey = dayKey;
+          th.className = 'text-center pb-2.5 px-[1.5px] min-w-[27px]';
+
+          const dayBtn = document.createElement('button');
+          dayBtn.type = 'button';
+          dayBtn.title = `Lihat tanggal ${formatLongDateID(dayKey)}`;
+          dayBtn.setAttribute('aria-label', `Pilih tanggal ${formatLongDateID(dayKey)}`);
+          dayBtn.className = isActive
+            ? 'w-[26px] mx-auto flex flex-col items-center justify-center py-1 rounded-lg bg-sage dark:bg-sage-light text-white focus:outline-none focus:ring-2 focus:ring-sage/40'
+            : isToday
+              ? 'w-[26px] mx-auto flex flex-col items-center justify-center py-1 rounded-lg bg-sage-soft dark:bg-sage-darksoft text-sage dark:text-sage-light hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-sage/30'
+              : `w-[26px] mx-auto flex flex-col items-center justify-center py-1 rounded-lg ${isWeekend ? 'text-muted-light/75 dark:text-muted-dark/75 bg-canvas-light/70 dark:bg-canvas-dark/50' : 'text-muted-light dark:text-muted-dark'} hover:bg-canvas-light dark:hover:bg-canvas-dark focus:outline-none focus:ring-2 focus:ring-sage/25`;
+
+          dayBtn.innerHTML = `
+            <span class="text-[9px] leading-none font-medium">${ID_DAYS_TINY[dow]}</span>
+            <span class="text-[11px] leading-tight font-semibold tabular-nums mt-0.5">${dt.getDate()}</span>
+          `;
+          dayBtn.addEventListener('click', () => {
+            state.activeDate = dayKey;
+            renderNote();
+            refreshAll();
+          });
+
+          th.appendChild(dayBtn);
+          headerRow.appendChild(th);
+        });
+
+        // Header kolom total bulanan, streak & hapus
+        const thTotal = document.createElement('th');
+        thTotal.className = 'text-center text-xs font-medium text-muted-light dark:text-muted-dark pb-3 pl-2 pr-1 whitespace-nowrap min-w-[56px]';
+        thTotal.textContent = 'Bulan';
+        headerRow.appendChild(thTotal);
+
+        const thStreak = document.createElement('th');
+        thStreak.className = 'text-center text-xs font-medium text-muted-light dark:text-muted-dark pb-3 px-1 whitespace-nowrap min-w-[54px]';
+        thStreak.textContent = 'Streak';
+        headerRow.appendChild(thStreak);
+
+        const thAction = document.createElement('th');
+        thAction.className = 'pb-3 pl-1 min-w-[32px]';
+        thAction.setAttribute('aria-label', 'Aksi');
+        headerRow.appendChild(thAction);
+
+        // Baris setiap kebiasaan
+        state.data.habits.forEach((habit) => {
+          const tr = document.createElement('tr');
+          tr.className = 'group hover:bg-canvas-light/60 dark:hover:bg-canvas-dark/40 transition-colors';
+
+          // Kolom nama habit (sticky kiri, klik untuk ubah nama)
+          const tdName = document.createElement('td');
+          tdName.className = 'sticky left-0 z-10 bg-surface-light dark:bg-surface-dark group-hover:bg-canvas-light dark:group-hover:bg-canvas-dark habit-sticky-col py-2.5 pr-3 border-r border-line-light/70 dark:border-line-dark/70 transition-colors';
+          const nameBtn = document.createElement('button');
+          nameBtn.type = 'button';
+          nameBtn.title = 'Klik untuk mengubah nama habit';
+          nameBtn.textContent = habit.name;
+          nameBtn.className = 'text-xs sm:text-[13px] font-medium text-left leading-snug text-ink-light dark:text-ink-dark hover:text-sage dark:hover:text-sage-light transition-colors focus:outline-none focus:underline';
+          nameBtn.addEventListener('click', () => openEditHabitModal(habit));
+          tdName.appendChild(nameBtn);
+          tr.appendChild(tdName);
+
+          // Hitung pencapaian habit di bulan aktif sekaligus merender centang harian
+          let monthDoneCount = 0;
+          days.forEach((dayKey) => {
+            const dt = parseDateKey(dayKey);
+            const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
+            const isActive = dayKey === state.activeDate;
+            const done = Boolean(state.data.habitLogs[dayKey] && state.data.habitLogs[dayKey][habit.id]);
+            if (done) monthDoneCount += 1;
+
+            const td = document.createElement('td');
+            td.className = `py-2 px-[1.5px] text-center ${isActive ? 'bg-sage-soft/55 dark:bg-sage-darksoft/55' : isWeekend ? 'bg-canvas-light/45 dark:bg-canvas-dark/25' : ''}`;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('aria-label', `${habit.name} pada ${formatLongDateID(dayKey)}: ${done ? 'selesai' : 'belum selesai'}`);
+            btn.className = done
+              ? 'w-[24px] h-[24px] sm:w-[25px] sm:h-[25px] mx-auto rounded-[6px] bg-sage dark:bg-sage-light border border-sage dark:border-sage-light text-white flex items-center justify-center check-pop focus:outline-none focus:ring-2 focus:ring-sage/30 active:scale-95'
+              : 'w-[24px] h-[24px] sm:w-[25px] sm:h-[25px] mx-auto rounded-[6px] bg-canvas-light dark:bg-canvas-dark border border-line-light dark:border-line-dark hover:border-sage/60 dark:hover:border-sage-light/60 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-sage/30 active:scale-95';
+
+            if (done) {
+              btn.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+            }
+
+            btn.addEventListener('click', () => {
+              if (!state.data.habitLogs[dayKey]) {
+                state.data.habitLogs[dayKey] = {};
+              }
+              state.data.habitLogs[dayKey][habit.id] = !done;
+              saveData();
+              refreshAll();
+            });
+
+            td.appendChild(btn);
+            tr.appendChild(td);
+          });
+
+          // Kolom total selesai di bulan ini
+          const tdTotal = document.createElement('td');
+          tdTotal.className = 'py-2.5 pl-2 pr-1 text-center';
+          const totalSpan = document.createElement('span');
+          totalSpan.className = 'text-[11px] font-semibold tabular-nums text-ink-light dark:text-ink-dark';
+          totalSpan.textContent = `${monthDoneCount}/${totalDaysInMonth}`;
+          tdTotal.appendChild(totalSpan);
+          tr.appendChild(tdTotal);
+
+          // Kolom streak
+          const tdStreak = document.createElement('td');
+          tdStreak.className = 'py-2.5 px-1 text-center';
+          const streak = getHabitStreak(habit.id, state.activeDate);
+          const streakBadge = document.createElement('span');
+          streakBadge.className = streak > 0
+            ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium tabular-nums bg-sage-soft dark:bg-sage-darksoft text-sage dark:text-sage-light whitespace-nowrap'
+            : 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium tabular-nums bg-canvas-light dark:bg-canvas-dark text-muted-light dark:text-muted-dark whitespace-nowrap';
+          streakBadge.textContent = `${streak} hr`;
+          tdStreak.appendChild(streakBadge);
+          tr.appendChild(tdStreak);
+
+          // Kolom hapus habit
+          const tdDel = document.createElement('td');
+          tdDel.className = 'py-2.5 pl-1 text-right';
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'Hapus habit';
+          delBtn.setAttribute('aria-label', `Hapus habit ${habit.name}`);
+          delBtn.className = 'p-1 rounded-lg text-muted-light dark:text-muted-dark hover:text-red-500 dark:hover:text-red-400 opacity-70 sm:opacity-40 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity';
+          delBtn.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4h6v2"></path></svg>';
+          delBtn.addEventListener('click', () => {
+            state.data.habits = state.data.habits.filter((h) => h.id !== habit.id);
+            Object.keys(state.data.habitLogs).forEach((dateKey) => {
+              if (state.data.habitLogs[dateKey]) {
+                delete state.data.habitLogs[dateKey][habit.id];
+              }
+            });
+            saveData();
+            refreshAll();
+          });
+          tdDel.appendChild(delBtn);
+          tr.appendChild(tdDel);
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      // ---------- Render Catatan Singkat ----------
+      function renderNote() {
+        const noteEl = document.getElementById('dailyNoteInput');
+        const charCountEl = document.getElementById('noteCharCount');
+        const hintEl = document.getElementById('noteDateHint');
+        const statusEl = document.getElementById('noteSaveStatus');
+
+        const val = state.data.notesByDate[state.activeDate] || '';
+        noteEl.value = val;
+        charCountEl.textContent = `${val.length} / 1000`;
+        hintEl.textContent = `Catatan untuk ${formatLongDateID(state.activeDate)}`;
+        statusEl.classList.add('opacity-0');
+      }
+
+      // ---------- Grafik HTML5 Canvas 2D Real-time (Tanpa CDN Eksternal) ----------
+      function getChartPalette() {
+        const isDark = document.documentElement.classList.contains('dark');
+        return {
+          isDark,
+          gridColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
+          tickColor: isDark ? '#8C928F' : '#6B706E',
+          labelActiveColor: isDark ? '#ECEEED' : '#1F2022',
+          sageColor: isDark ? '#4FA38B' : '#2F6F5E',
+          todoBarColor: isDark ? '#5E6A65' : '#A9B2AE',
+          trackColor: isDark ? '#2A2D30' : '#ECECE8',
+          hoverBand: isDark ? 'rgba(79,163,139,0.09)' : 'rgba(47,111,94,0.06)'
+        };
+      }
+
+      // Sesuaikan ukuran canvas terhadap ukuran kontainer & devicePixelRatio agar tajam
+      function prepareCanvas(canvas) {
+        if (!canvas) return null;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        const dpr = Math.max(1, window.devicePixelRatio || 1);
+        const targetW = Math.round(rect.width * dpr);
+        const targetH = Math.round(rect.height * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w: rect.width, h: rect.height };
+      }
+
+      function drawRoundedTopRect(ctx, x, y, w, h, r) {
+        if (h <= 0 || w <= 0) return;
+        const radius = Math.max(0, Math.min(r, w / 2, h));
+        ctx.beginPath();
+        ctx.moveTo(x, y + h);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawBarCanvas() {
+        const canvas = document.getElementById('weeklyChart');
+        const info = prepareCanvas(canvas);
+        if (!info) return;
+        const { ctx, w, h } = info;
+        const palette = getChartPalette();
+
+        ctx.clearRect(0, 0, w, h);
+
+        const padLeft = 38;
+        const padRight = 10;
+        const padTop = 12;
+        const padBottom = 26;
+        const plotW = Math.max(10, w - padLeft - padRight);
+        const plotH = Math.max(10, h - padTop - padBottom);
+        const fontFamily = '"Plus Jakarta Sans", Inter, system-ui, sans-serif';
+
+        // Garis grid horizontal & label persentase sumbu Y
+        ctx.font = `11px ${fontFamily}`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        [0, 25, 50, 75, 100].forEach((val) => {
+          const y = padTop + plotH - (val / 100) * plotH;
+          ctx.strokeStyle = palette.gridColor;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, Math.round(y) + 0.5);
+          ctx.lineTo(padLeft + plotW, Math.round(y) + 0.5);
+          ctx.stroke();
+
+          ctx.fillStyle = palette.tickColor;
+          ctx.fillText(`${val}%`, padLeft - 8, y);
+        });
+
+        // Gambar batang tunggal progres Habit (mendukung 7 hari maupun 28-31 hari)
+        const count = chartState.barLabels.length || 1;
+        const groupW = plotW / count;
+        const isMonthly = state.chartMode === 'monthly';
+        const barW = Math.max(3, Math.min(isMonthly ? 22 : 34, groupW * (isMonthly ? 0.68 : 0.44)));
+        const radius = Math.min(6, barW / 2);
+
+        // Atur jarak label sumbu X secara dinamis agar tidak bertumpuk di layar kecil
+        const labelStep = !isMonthly ? 1 : (groupW >= 20 ? 1 : (groupW >= 12 ? 2 : 5));
+
+        for (let i = 0; i < count; i++) {
+          const groupX = padLeft + i * groupW;
+          const isHovered = i === chartState.hoverIndex;
+          const isActiveDay = chartState.barDateKeys[i] === state.activeDate;
+
+          // Sorotan latar lembut untuk kolom aktif saat hover/sentuh
+          if (isHovered) {
+            const inset = Math.min(4, groupW * 0.12);
+            const bandX = groupX + inset;
+            const bandW = Math.max(2, groupW - inset * 2);
+            ctx.fillStyle = palette.hoverBand;
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') {
+              ctx.roundRect(bandX, padTop - 4, bandW, plotH + 6, 6);
+            } else {
+              ctx.rect(bandX, padTop - 4, bandW, plotH + 6);
+            }
+            ctx.fill();
+          }
+
+          const val = Math.max(0, Math.min(100, chartState.barValues[i] || 0));
+          const barH = (val / 100) * plotH;
+          const barX = groupX + (groupW - barW) / 2;
+
+          ctx.fillStyle = palette.sageColor;
+          drawRoundedTopRect(ctx, barX, padTop + plotH - barH, barW, barH, radius);
+
+          // Indikator titik tipis untuk tanggal yang sedang dipilih pada mode bulanan
+          if (isActiveDay && isMonthly) {
+            ctx.fillStyle = palette.sageColor;
+            ctx.beginPath();
+            ctx.arc(groupX + groupW / 2, padTop + plotH + 5, 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Label tanggal pada sumbu X
+          const isFirstOrLast = i === 0 || i === count - 1;
+          const showLabel = !isMonthly || isHovered || isActiveDay || isFirstOrLast || (labelStep === 1) || ((i + 1) % labelStep === 0);
+          if (showLabel) {
+            ctx.fillStyle = (isHovered || isActiveDay) ? palette.labelActiveColor : palette.tickColor;
+            ctx.font = `${(isHovered || isActiveDay) ? '600' : '400'} ${isMonthly ? '10px' : '11px'} ${fontFamily}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(chartState.barLabels[i] || '', groupX + groupW / 2, padTop + plotH + 9);
+          }
+        }
+      }
+
+      function drawDonutCanvas() {
+        const canvas = document.getElementById('todayDonutChart');
+        const info = prepareCanvas(canvas);
+        if (!info) return;
+        const { ctx, w, h } = info;
+        const palette = getChartPalette();
+
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const outerR = Math.min(w, h) / 2 - 2;
+        const innerR = outerR * 0.68;
+        const thickness = outerR - innerR;
+        const midR = innerR + thickness / 2;
+
+        // Lingkaran latar (track)
+        ctx.beginPath();
+        ctx.arc(cx, cy, midR, 0, Math.PI * 2);
+        ctx.strokeStyle = palette.trackColor;
+        ctx.lineWidth = thickness;
+        ctx.lineCap = 'butt';
+        ctx.stroke();
+
+        // Busur progres selesai
+        const pct = Math.max(0, Math.min(100, chartState.donutPct || 0));
+        if (pct > 0) {
+          const startAngle = -Math.PI / 2;
+          const endAngle = startAngle + (pct / 100) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, midR, startAngle, endAngle);
+          ctx.strokeStyle = palette.sageColor;
+          ctx.lineWidth = thickness;
+          ctx.lineCap = pct >= 100 ? 'butt' : 'round';
+          ctx.stroke();
+        }
+      }
+
+      function animateBarChart(targetValues) {
+        if (chartState.barRafId) {
+          cancelAnimationFrame(chartState.barRafId);
+        }
+        const len = targetValues.length;
+        const startValues = new Array(len).fill(0).map((_, i) => chartState.barValues[i] || 0);
+        chartState.barValues = startValues.slice();
+        const duration = 280;
+        const startTime = performance.now();
+
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - t, 3);
+          for (let i = 0; i < len; i++) {
+            chartState.barValues[i] = startValues[i] + (targetValues[i] - startValues[i]) * eased;
+          }
+          drawBarCanvas();
+          if (t < 1) {
+            chartState.barRafId = requestAnimationFrame(step);
+          } else {
+            chartState.barRafId = null;
+          }
+        }
+        chartState.barRafId = requestAnimationFrame(step);
+      }
+
+      function animateDonutChart(targetPct) {
+        if (chartState.donutRafId) {
+          cancelAnimationFrame(chartState.donutRafId);
+        }
+        const startPct = chartState.donutPct;
+        const duration = 350;
+        const startTime = performance.now();
+
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - t, 3);
+          chartState.donutPct = startPct + (targetPct - startPct) * eased;
+          drawDonutCanvas();
+          if (t < 1) {
+            chartState.donutRafId = requestAnimationFrame(step);
+          } else {
+            chartState.donutRafId = null;
+          }
+        }
+        chartState.donutRafId = requestAnimationFrame(step);
+      }
+
+      function updateCharts(animate = true) {
+        try {
+          // Perbarui tampilan tombol mode grafik aktif
+          document.querySelectorAll('.chart-mode-btn').forEach((btn) => {
+            const active = btn.dataset.chartMode === state.chartMode;
+            btn.className = active
+              ? 'chart-mode-btn px-2.5 py-1 rounded-md bg-surface-light dark:bg-surface-dark text-ink-light dark:text-ink-dark shadow-sm'
+              : 'chart-mode-btn px-2.5 py-1 rounded-md text-muted-light dark:text-muted-dark hover:text-ink-light dark:hover:text-ink-dark';
+          });
+
+          // 1. Perbarui data Grafik Tren Habit (Bulanan atau 7 Hari)
+          const isMonthly = state.chartMode === 'monthly';
+          const days = isMonthly ? getMonthDays(state.activeDate) : getLast7Days(state.activeDate);
+
+          document.getElementById('trendChartTitle').textContent = isMonthly
+            ? 'Tren Habit Bulanan'
+            : 'Tren 7 Hari Terakhir';
+          document.getElementById('trendChartSubtitle').textContent = isMonthly
+            ? `Persentase penyelesaian kebiasaan bulan ${formatMonthYearID(state.activeDate)}`
+            : 'Persentase penyelesaian kebiasaan 7 hari terakhir';
+
+          chartState.barDateKeys = days;
+          chartState.barLabels = days.map((d) => isMonthly ? String(parseDateKey(d).getDate()) : formatShortChartLabel(d));
+          chartState.barFullLabels = days.map((d) => formatLongDateID(d));
+
+          const statsArr = days.map((d) => getHabitStats(d));
+          const targetValues = statsArr.map((s) => s.pct);
+          chartState.barFractions = statsArr.map((s) => `${s.done} / ${s.total} habit`);
+          chartState.barTargetValues = targetValues;
+          chartState.hoverIndex = -1;
+
+          if (animate) {
+            animateBarChart(targetValues);
+          } else {
+            if (chartState.barRafId) {
+              cancelAnimationFrame(chartState.barRafId);
+              chartState.barRafId = null;
+            }
+            chartState.barValues = targetValues.slice();
+            drawBarCanvas();
+          }
+
+          // 2. Perbarui data & angka Ringkasan Donut Chart Hari Ini
+          const todayStats = getHabitStats(state.activeDate);
+          const monthStats = getMonthHabitStats(state.activeDate);
+          document.getElementById('donutPercentText').textContent = `${todayStats.pct}%`;
+          document.getElementById('summaryHabitRatio').textContent = `${todayStats.done} / ${todayStats.total}`;
+          document.getElementById('summaryMonthPct').textContent = `${monthStats.pct}%`;
+          chartState.donutTargetPct = todayStats.pct;
+
+          if (animate) {
+            animateDonutChart(todayStats.pct);
+          } else {
+            if (chartState.donutRafId) {
+              cancelAnimationFrame(chartState.donutRafId);
+              chartState.donutRafId = null;
+            }
+            chartState.donutPct = todayStats.pct;
+            drawDonutCanvas();
+          }
+        } catch (err) {
+          console.error('Gagal memperbarui grafik:', err);
+        }
+      }
+
+      // Interaksi tooltip mouse & sentuh untuk kedua grafik
+      function bindChartInteractions() {
+        const weeklyCanvas = document.getElementById('weeklyChart');
+        const weeklyTooltip = document.getElementById('weeklyTooltip');
+
+        function handleWeeklyPointer(clientX, clientY) {
+          const rect = weeklyCanvas.getBoundingClientRect();
+          const x = clientX - rect.left;
+          const y = clientY - rect.top;
+          const padLeft = 38;
+          const padRight = 10;
+          const plotW = rect.width - padLeft - padRight;
+
+          if (plotW <= 0 || x < padLeft || x > rect.width - padRight || y < 8 || y > rect.height - 18) {
+            hideWeeklyTooltip();
+            return;
+          }
+
+          const count = chartState.barLabels.length;
+          if (!count) return;
+          const idx = Math.max(0, Math.min(count - 1, Math.floor(((x - padLeft) / plotW) * count)));
+          if (chartState.hoverIndex !== idx) {
+            chartState.hoverIndex = idx;
+            drawBarCanvas();
+          }
+
+          const palette = getChartPalette();
+          weeklyTooltip.innerHTML = `
+            <div class="font-semibold mb-1">${chartState.barFullLabels[idx] || ''}</div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full inline-block" style="background:${palette.sageColor}"></span>
+              <span>Selesai: <strong>${chartState.barTargetValues[idx] || 0}%</strong> (${chartState.barFractions[idx] || '0 / 0'})</span>
+            </div>
+          `;
+          weeklyTooltip.classList.remove('hidden');
+
+          const tw = weeklyTooltip.offsetWidth;
+          const th = weeklyTooltip.offsetHeight;
+          const groupCenterX = padLeft + (idx + 0.5) * (plotW / count);
+          const left = Math.max(4, Math.min(rect.width - tw - 4, groupCenterX - tw / 2));
+          const top = Math.max(0, y - th - 12);
+          weeklyTooltip.style.left = `${left}px`;
+          weeklyTooltip.style.top = `${top}px`;
+        }
+
+        function hideWeeklyTooltip() {
+          weeklyTooltip.classList.add('hidden');
+          if (chartState.hoverIndex !== -1) {
+            chartState.hoverIndex = -1;
+            drawBarCanvas();
+          }
+        }
+
+        weeklyCanvas.addEventListener('mousemove', (e) => handleWeeklyPointer(e.clientX, e.clientY));
+        weeklyCanvas.addEventListener('mouseleave', hideWeeklyTooltip);
+        weeklyCanvas.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches[0]) {
+            handleWeeklyPointer(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+        weeklyCanvas.addEventListener('touchmove', (e) => {
+          if (e.touches && e.touches[0]) {
+            handleWeeklyPointer(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+        weeklyCanvas.addEventListener('touchend', hideWeeklyTooltip);
+
+        const donutCanvas = document.getElementById('todayDonutChart');
+        const donutTooltip = document.getElementById('donutTooltip');
+
+        function handleDonutPointer(clientX, clientY) {
+          const rect = donutCanvas.getBoundingClientRect();
+          const dx = clientX - rect.left - rect.width / 2;
+          const dy = clientY - rect.top - rect.height / 2;
+          const dist = Math.hypot(dx, dy);
+          const outerR = Math.min(rect.width, rect.height) / 2 - 2;
+          const innerR = outerR * 0.68;
+
+          if (dist < innerR || dist > outerR + 4) {
+            donutTooltip.classList.add('hidden');
+            return;
+          }
+
+          let angle = Math.atan2(dy, dx) + Math.PI / 2;
+          if (angle < 0) angle += Math.PI * 2;
+          const doneAngle = (chartState.donutTargetPct / 100) * Math.PI * 2;
+          const isDone = angle <= doneAngle && chartState.donutTargetPct > 0;
+          const val = isDone ? chartState.donutTargetPct : Math.max(0, 100 - chartState.donutTargetPct);
+
+          donutTooltip.textContent = `${isDone ? 'Selesai' : 'Tersisa'}: ${val}%`;
+          donutTooltip.classList.remove('hidden');
+        }
+
+        donutCanvas.addEventListener('mousemove', (e) => handleDonutPointer(e.clientX, e.clientY));
+        donutCanvas.addEventListener('mouseleave', () => donutTooltip.classList.add('hidden'));
+        donutCanvas.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches[0]) {
+            handleDonutPointer(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+        donutCanvas.addEventListener('touchend', () => donutTooltip.classList.add('hidden'));
+
+        // Redraw responsif saat ukuran layar berubah
+        window.addEventListener('resize', () => {
+          if (chartState.resizeTimer) clearTimeout(chartState.resizeTimer);
+          chartState.resizeTimer = setTimeout(() => updateCharts(false), 80);
+        });
+      }
+
+      // ---------- Refresh Keseluruhan UI ----------
+      function refreshAll() {
+        renderHeader();
+        renderHabits();
+        updateCharts();
+      }
+
+      // ---------- Modal Edit Habit ----------
+      const editHabitModal = document.getElementById('editHabitModal');
+      const editHabitInput = document.getElementById('editHabitInput');
+
+      function openEditHabitModal(habit) {
+        state.editingHabitId = habit.id;
+        editHabitInput.value = habit.name;
+        editHabitModal.classList.remove('hidden');
+        editHabitModal.classList.add('flex');
+        setTimeout(() => editHabitInput.focus(), 50);
+      }
+
+      function closeEditHabitModal() {
+        state.editingHabitId = null;
+        editHabitModal.classList.add('hidden');
+        editHabitModal.classList.remove('flex');
+      }
+
+      // ---------- Modal Reset Data ----------
+      const resetModal = document.getElementById('resetModal');
+
+      function openResetModal() {
+        resetModal.classList.remove('hidden');
+        resetModal.classList.add('flex');
+      }
+
+      function closeResetModal() {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+      }
+
+      // ---------- Event Listeners ----------
+      function bindEvents() {
+        // Theme toggle
+        document.getElementById('themeToggleMobile').addEventListener('click', toggleTheme);
+        document.getElementById('themeToggleDesktop').addEventListener('click', toggleTheme);
+
+        // Navigasi Tanggal
+        document.getElementById('prevDateBtn').addEventListener('click', () => {
+          const prevMonth = state.activeDate.slice(0, 7);
+          state.activeDate = addDays(state.activeDate, -1);
+          renderNote();
+          refreshAll();
+          if (state.activeDate.slice(0, 7) !== prevMonth) scrollActiveDayIntoView();
+        });
+
+        document.getElementById('nextDateBtn').addEventListener('click', () => {
+          const prevMonth = state.activeDate.slice(0, 7);
+          state.activeDate = addDays(state.activeDate, 1);
+          renderNote();
+          refreshAll();
+          if (state.activeDate.slice(0, 7) !== prevMonth) scrollActiveDayIntoView();
+        });
+
+        document.getElementById('todayBtn').addEventListener('click', () => {
+          state.activeDate = getTodayKey();
+          renderNote();
+          refreshAll();
+          scrollActiveDayIntoView();
+        });
+
+        // Navigasi Bulan Habit Tracker
+        document.getElementById('prevMonthBtn').addEventListener('click', () => {
+          state.activeDate = shiftMonth(state.activeDate, -1);
+          renderNote();
+          refreshAll();
+          scrollActiveDayIntoView(true);
+        });
+
+        document.getElementById('nextMonthBtn').addEventListener('click', () => {
+          state.activeDate = shiftMonth(state.activeDate, 1);
+          renderNote();
+          refreshAll();
+          scrollActiveDayIntoView(true);
+        });
+
+        document.getElementById('thisMonthBtn').addEventListener('click', () => {
+          state.activeDate = getTodayKey();
+          renderNote();
+          refreshAll();
+          scrollActiveDayIntoView(true);
+        });
+
+        // Switcher Mode Grafik (Bulanan / 7 Hari)
+        document.querySelectorAll('.chart-mode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.chartMode = btn.dataset.chartMode;
+            updateCharts(true);
+          });
+        });
+
+        // Tambah Habit
+        document.getElementById('addHabitForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('habitInput');
+          const name = input.value.trim();
+          if (!name) return;
+
+          state.data.habits.push({
+            id: 'habit_' + generateId(),
+            name
+          });
+          input.value = '';
+          saveData();
+          refreshAll();
+        });
+
+        // Catatan Singkat Auto-save
+        const noteEl = document.getElementById('dailyNoteInput');
+        const statusEl = document.getElementById('noteSaveStatus');
+        const charCountEl = document.getElementById('noteCharCount');
+
+        noteEl.addEventListener('input', () => {
+          const val = noteEl.value;
+          charCountEl.textContent = `${val.length} / 1000`;
+          state.data.notesByDate[state.activeDate] = val;
+          saveData();
+
+          statusEl.classList.remove('opacity-0');
+          if (noteSaveTimeout) clearTimeout(noteSaveTimeout);
+          noteSaveTimeout = setTimeout(() => {
+            statusEl.classList.add('opacity-0');
+          }, 1400);
+        });
+
+        // Edit Habit Modal Events
+        document.getElementById('editHabitForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const newName = editHabitInput.value.trim();
+          if (newName && state.editingHabitId) {
+            const target = state.data.habits.find((h) => h.id === state.editingHabitId);
+            if (target) {
+              target.name = newName;
+              saveData();
+              renderHabits();
+            }
+          }
+          closeEditHabitModal();
+        });
+        document.getElementById('cancelEditHabitBtn').addEventListener('click', closeEditHabitModal);
+        editHabitModal.addEventListener('click', (e) => {
+          if (e.target === editHabitModal) closeEditHabitModal();
+        });
+
+        // Reset Modal Events
+        document.getElementById('openResetModalBtn').addEventListener('click', openResetModal);
+        document.getElementById('cancelResetBtn').addEventListener('click', closeResetModal);
+        resetModal.addEventListener('click', (e) => {
+          if (e.target === resetModal) closeResetModal();
+        });
+
+        document.getElementById('confirmClearEmptyBtn').addEventListener('click', () => {
+          state.data = createEmptyData();
+          saveData();
+          closeResetModal();
+          renderNote();
+          refreshAll();
+        });
+
+        document.getElementById('confirmResetSeedBtn').addEventListener('click', () => {
+          state.data = createSeedData();
+          state.activeDate = getTodayKey();
+          saveData();
+          closeResetModal();
+          renderNote();
+          refreshAll();
+          scrollActiveDayIntoView(true);
+        });
+
+        // Tutup modal dengan Escape
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeResetModal();
+            closeEditHabitModal();
+          }
+        });
+      }
+
+      // ---------- Inisialisasi ----------
+      initTheme();
+      bindEvents();
+      bindChartInteractions();
+      renderNote();
+      refreshAll();
+      scrollActiveDayIntoView(true);
+      window.addEventListener('load', () => updateCharts(false));
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => updateCharts(false)).catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>
